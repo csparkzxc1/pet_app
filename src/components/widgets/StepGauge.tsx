@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { View, Text, StyleSheet } from "react-native";
 import Animated, {
+  useSharedValue,
   useAnimatedStyle,
   withTiming,
   Easing,
@@ -11,11 +12,17 @@ export function StepGauge() {
   const { todaySteps, stepGoal, goalReached, bonusReached } = useStepStore();
   const progress = Math.min(todaySteps / stepGoal, 1);
 
-  const barStyle = useAnimatedStyle(() => ({
-    width: withTiming(`${progress * 100}%` as unknown as number, {
+  const animatedWidth = useSharedValue(0);
+
+  useEffect(() => {
+    animatedWidth.value = withTiming(progress, {
       duration: 800,
       easing: Easing.out(Easing.cubic),
-    }),
+    });
+  }, [progress, animatedWidth]);
+
+  const barStyle = useAnimatedStyle(() => ({
+    width: `${animatedWidth.value * 100}%`,
   }));
 
   const barColor = bonusReached
@@ -23,6 +30,8 @@ export function StepGauge() {
     : goalReached
       ? "#5AA884"
       : "#A8C8B8";
+
+  const percentage = Math.round(progress * 100);
 
   return (
     <View style={styles.container}>
@@ -44,11 +53,31 @@ export function StepGauge() {
         />
       </View>
 
-      {goalReached && (
-        <Text style={styles.message}>
-          {bonusReached ? "대단해요! 10,000보 달성!" : "목표 달성! 잘 걸었어요"}
-        </Text>
-      )}
+      <View style={styles.footer}>
+        <Text style={styles.percentage}>{percentage}%</Text>
+        {goalReached && (
+          <Text style={styles.message}>
+            {bonusReached
+              ? "🎉 10,000보 달성! 보너스 도토리 획득"
+              : "🎊 목표 달성! 잘 걸었어요"}
+          </Text>
+        )}
+      </View>
+
+      {/* Milestone markers */}
+      <View style={styles.milestones}>
+        <View style={[styles.milestone, { left: "0%" }]}>
+          <Text style={styles.milestoneText}>0</Text>
+        </View>
+        <View style={[styles.milestone, { left: `${Math.min((6000 / stepGoal) * 100, 100)}%` }]}>
+          <Text style={styles.milestoneText}>목표</Text>
+        </View>
+        {stepGoal <= 10000 && (
+          <View style={[styles.milestone, { left: `${Math.min((10000 / stepGoal) * 100, 100)}%` }]}>
+            <Text style={styles.milestoneText}>보너스</Text>
+          </View>
+        )}
+      </View>
     </View>
   );
 }
@@ -81,21 +110,44 @@ const styles = StyleSheet.create({
     color: "#8E8E93",
   },
   barBackground: {
-    height: 12,
-    borderRadius: 6,
+    height: 14,
+    borderRadius: 7,
     backgroundColor: "#E8E8E8",
     overflow: "hidden",
   },
   barFill: {
     height: "100%",
-    borderRadius: 6,
-    minWidth: 12,
+    borderRadius: 7,
+    minWidth: 14,
+  },
+  footer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 6,
+  },
+  percentage: {
+    fontSize: 12,
+    color: "#B0B0B0",
+    fontWeight: "500",
   },
   message: {
-    marginTop: 8,
     fontSize: 13,
     color: "#5AA884",
     fontWeight: "500",
-    textAlign: "center",
+  },
+  milestones: {
+    position: "relative",
+    height: 16,
+    marginTop: 4,
+  },
+  milestone: {
+    position: "absolute",
+    transform: [{ translateX: -12 }],
+  },
+  milestoneText: {
+    fontSize: 10,
+    color: "#C0C0C0",
+    fontWeight: "500",
   },
 });
